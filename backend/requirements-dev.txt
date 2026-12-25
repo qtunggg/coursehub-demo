@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest
+# TestClient cua FastAPI can httpx2 (Buoi 7: HTTP test GET /sections).
+httpx2
