@@ -26,9 +26,15 @@ export default function App() {
       setLoading(true);
       setError("");
       try {
+        // Buoi 7: Backend loc lop con cho qua query parameter, React khong tu loc.
+        const params = new URLSearchParams();
+        if (onlyAvailable) params.set("available_only", "true");
+        const suffix = params.toString();
+        const sectionsPath = suffix ? `/sections?${suffix}` : "/sections";
+
         const [courseData, sectionData, enrollmentData] = await Promise.all([
           api("/courses", options),
-          api("/sections", options),
+          api(sectionsPath, options),
           api(`/students/${encodeURIComponent(studentId)}/enrollments`, options),
         ]);
         if (controller.signal.aborted) return;
@@ -48,7 +54,7 @@ export default function App() {
 
     loadData();
     return () => controller.abort();
-  }, [studentId, refresh]);
+  }, [studentId, refresh, onlyAvailable]);
 
   function chooseStudent(event) {
     event.preventDefault();
@@ -113,8 +119,7 @@ export default function App() {
       (row) =>
         `${row.class_id} ${row.course_code} ${row.course_name}`
           .toLowerCase()
-          .includes(keyword) &&
-        (!onlyAvailable || row.remaining > 0)
+          .includes(keyword)
     );
 
   const disabled = loading || busy || Boolean(error);
@@ -122,7 +127,7 @@ export default function App() {
   return (
     <main className="container">
       <header className="hero">
-        <p className="eyebrow">CSDL WEB VÀ HỆ THỐNG THÔNG TIN · BUỔI 5</p>
+        <p className="eyebrow">CSDL WEB VÀ HỆ THỐNG THÔNG TIN · BUỔI 7</p>
         <h1>CourseHub</h1>
         <p>Tra cứu và đăng ký lớp học phần</p>
         <span className="chip">React → FastAPI → PostgreSQL</span>
