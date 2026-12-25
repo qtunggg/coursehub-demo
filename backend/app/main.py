@@ -9,7 +9,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .database import engine
+from .demo_guard import demo_read_only_guard
 from .schemas import EnrollmentCreate
+from .section_filters import filter_sections
 from fastapi.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger(__name__)
@@ -19,6 +21,11 @@ app = FastAPI(
     version="0.4.0",
     description="API thuc hanh Buoi 4 - transaction, locking va hieu nang",
 )
+
+# Buoi 7 (mo rong): DEMO_READ_ONLY=1 chan moi method ghi ngay tai Backend.
+# Mac dinh tat (0) nen POST/DELETE cua Buoi 4-6 van chay. KHONG phai xac thuc.
+# Dang ky truoc CORSMiddleware de CORS boc ngoai, phan hoi 403 van co header CORS.
+app.middleware("http")(demo_read_only_guard)
 
 # Buoi 5: chi cho phep frontend local goi API qua trinh duyet.
 app.add_middleware(
@@ -108,6 +115,7 @@ def get_course(course_code: str) -> dict[str, Any]:
 
 @app.get("/sections")
 def list_sections(
+    course_code: str | None = None,
     available_only: bool = False,
 ) -> list[dict[str, Any]]:
     sql = """
@@ -123,7 +131,13 @@ def list_sections(
     with engine.connect() as connection:
         rows = connection.execute(text(sql)).mappings().all()
 
-    return [dict(row) for row in rows]
+    # Buoi 7: loc tuy chon theo contract trong docs/feature_spec_week07.md.
+    # Khong tham so -> giu nguyen danh sach va thu tu ORDER BY class_id.
+    return filter_sections(
+        [dict(row) for row in rows],
+        course_code=course_code,
+        available_only=available_only,
+    )
 
 
 @app.get("/sections/{section_id}", status_code=status.HTTP_200_OK)
