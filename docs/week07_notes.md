@@ -2,7 +2,7 @@
 
 ## Spec / Implementation
 - Branch: `week07-release-candidate` (tạo từ `week_6`, CI của `week_6` đang xanh)
-- PR: `week07-release-candidate` → `main` · Reviewer: _(điền tên)_ · Commit: _(điền hash sau khi merge)_
+- PR: `week07-release-candidate` → `main` · Reviewer: qtunggg (tự review Files changed) · CI: xanh trước khi merge
 - Spec: `docs/feature_spec_week07.md`
 - Feature: thêm `course_code` và giữ `available_only` (tùy chọn) cho `GET /sections`; checkbox React gọi API có query.
 
@@ -13,7 +13,7 @@
 | AC3 course_code hoa/thường, trim | PASS | `?course_code=%20int2204%20` → WEB-01, WEB-02 |
 | AC4 rỗng là 200 + [] | PASS | `?course_code=INT9999` → `200 []` |
 | AC5 không đổi schema / POST / DELETE / 409 | PASS | diff chỉ chạm route GET /sections; regression 404/409 bên dưới |
-| AC6 checkbox gửi query | PASS (code + log) | log backend có `GET /sections?available_only=true`; _cần chụp DevTools Network_ |
+| AC6 checkbox gửi query | PASS | Network trình duyệt (UI :8081): tick → `GET /api/sections?available_only=true` 200; bỏ tick → `GET /api/sections` 200; log backend khớp |
 
 Diff quan trọng:
 - `backend/app/section_filters.py` (mới): một list comprehension, 2 điều kiện nối bằng `and`.
@@ -64,8 +64,16 @@ Diff quan trọng:
 | DELETE đăng ký không có 22000004 / WEB-02 | 404 |
 | GET /students/99999999/enrollments | 404 |
 | Số dòng `enrollments` sau khi chạy | 5 (không đổi) |
-| POST 201 / DELETE 204 + event | **Chưa chạy**: DB local thiếu bảng `enrollment_events` (migration 001 Buổi 5 chưa áp dụng trên máy này) → lỗi baseline, không phải do Buổi 7 |
-| 409 tranh suất cuối (concurrency) | Dùng lại `backend/tests/week04_concurrency_test.py` sau khi có migration |
+| POST 22000004 / WEB-02 (qua Nginx) | 201; lặp lại → 409 `Sinh vien da dang ky lop nay` |
+| SQL sau POST | `enrollment_events`: (22000004, WEB-02, CREATED, api, demo); WEB-02 enrolled 0 → 1 |
+| DELETE 22000004 / WEB-02 | 204 (không body); lần 2 → 404 |
+| SQL sau DELETE | `enrollment_events`: (22000004, WEB-02, CANCELLED, api, demo); `enrollments` trở về 5 dòng |
+| 409 tranh suất cuối RACE-01 (capacity 1, 2 request đồng thời) | 22000002 → 201, 22000004 → 409 `Lop hoc phan da het cho`; RACE-01 enrolled 1 / remaining 0 → không over-enroll |
+
+Baseline: DB local ban đầu thiếu `enrollment_events` (migration Buổi 5 chưa chạy trên máy này), nên POST/DELETE
+thành công sẽ lỗi 500. Đã chạy các migration **có sẵn** của project `001_add_enrollment_events.sql`,
+`002_add_note_to_enrollment_events.sql` (có file rollback) và `08_week04_demo_setup.sql` (lớp RACE-01).
+Buổi 7 không thêm migration mới, không reset dữ liệu demo.
 
 ## AI / Security
 - Đề xuất AI đã dùng: helper `filter_sections` + 6 unit test theo spec. Xác minh bằng chạy pytest,
